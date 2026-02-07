@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>CodeArchaeologist 🦕</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-slate-900 text-white h-screen flex flex-col items-center justify-center font-mono">
+
+    <div class="w-full max-w-4xl bg-slate-800 rounded-xl shadow-2xl overflow-hidden border border-slate-700 flex flex-col h-[80vh]">
+        
+        <div class="bg-slate-950 p-6 border-b border-slate-700 flex flex-col gap-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-emerald-400"><i class="fas fa-search-location"></i> CodeArchaeologist</h1>
+                    <p class="text-xs text-slate-400 mt-1">AI-Powered Legacy Code Analysis</p>
+                </div>
+                <div id="status-indicator" class="hidden text-right">
+                    <span class="bg-emerald-900 text-emerald-300 text-xs px-2 py-1 rounded border border-emerald-700">
+                        <i class="fas fa-check-circle"></i> Graph Active
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <input id="repo-url" type="text" 
+                    placeholder="Paste GitHub URL here (e.g. https://github.com/psf/requests)" 
+                    class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-300 focus:outline-none focus:border-emerald-500">
+                <button onclick="analyzeRepo()" id="analyze-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-6 rounded-lg font-bold text-sm transition-colors flex items-center gap-2">
+                    <i class="fas fa-microscope"></i> Analyze
+                </button>
+            </div>
+            <p id="system-msg" class="text-xs text-slate-500 italic h-4">Ready to clone...</p>
+        </div>
+
+        <div id="chat-box" class="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-900/50">
+            <div class="flex gap-4">
+                <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-xs shadow-lg">AI</div>
+                <div class="bg-slate-700 p-3 rounded-r-xl rounded-bl-xl text-sm max-w-[80%] border border-slate-600">
+                    Welcome, Explorer! Please paste a GitHub URL above to begin the excavation. 
+                </div>
+            </div>
+        </div>
+
+        <div class="p-4 bg-slate-950 border-t border-slate-700">
+            <div class="flex gap-2">
+                <input id="user-input" type="text" disabled
+                    placeholder="Analyze a repo first to unlock chat..." 
+                    class="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    onkeypress="if(event.key === 'Enter') sendMessage()">
+                <button id="send-btn" onclick="sendMessage()" disabled class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 rounded-lg font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function analyzeRepo() {
+            const urlInput = document.getElementById("repo-url");
+            const btn = document.getElementById("analyze-btn");
+            const msg = document.getElementById("system-msg");
+            const chatInput = document.getElementById("user-input");
+            const sendBtn = document.getElementById("send-btn");
+
+            const url = urlInput.value;
+            if(!url) return;
+
+            // UI Loading State
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Cloning...`;
+            msg.innerText = "⏳ Cloning repository and building dependency graph... (This may take 30s)";
+            msg.className = "text-xs text-yellow-400 italic h-4";
+
+            try {
+                const response = await fetch("/analyze", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({url: url})
+                });
+                
+                const data = await response.json();
+                
+                if(response.ok) {
+                    msg.innerText = `✅ Success! ${data.info}`;
+                    msg.className = "text-xs text-green-400 italic h-4";
+                    document.getElementById("status-indicator").classList.remove("hidden");
+                    
+                    // Unlock Chat
+                    chatInput.disabled = false;
+                    sendBtn.disabled = false;
+                    chatInput.placeholder = "Ask about " + data.name + " (e.g. 'What is the most critical file?')";
+                    
+                    // Add AI greeting
+                    const chatBox = document.getElementById("chat-box");
+                    chatBox.innerHTML += `
+                        <div class="flex gap-4">
+                            <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-xs">AI</div>
+                            <div class="bg-slate-700 p-3 rounded-r-xl rounded-bl-xl text-sm max-w-[80%] border border-slate-600">
+                                Analysis complete for <b>${data.name}</b>. I found ${data.info}. What would you like to know?
+                            </div>
+                        </div>`;
+                } else {
+                    throw new Error(data.detail);
+                }
+            } catch (err) {
+                msg.innerText = "❌ Error: " + err.message;
+                msg.className = "text-xs text-red-400 italic h-4";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-microscope"></i> Analyze`;
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById("user-input");
+            const text = input.value;
+            if(!text) return;
+            
+            const chatBox = document.getElementById("chat-box");
+            
+            // User Message
+            chatBox.innerHTML += `
+                <div class="flex gap-4 flex-row-reverse">
+                    <div class="w-8 h-8 rounded-full bg-slate-500 flex items-center justify-center text-xs">U</div>
+                    <div class="bg-blue-600 p-3 rounded-l-xl rounded-br-xl text-sm max-w-[80%] shadow-md">${text}</div>
+                </div>`;
+            
+            input.value = "";
+            chatBox.scrollTop = chatBox.scrollHeight;
+            
+            // Loading State
+            const loadingId = "loading-" + Date.now();
+            chatBox.innerHTML += `
+                <div id="${loadingId}" class="flex gap-4">
+                    <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-xs">AI</div>
+                    <div class="bg-slate-700 p-3 rounded-r-xl rounded-bl-xl text-sm text-slate-400 italic">Reading graph nodes...</div>
+                </div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // API Call
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question: text})
+            });
+            const data = await response.json();
+            
+            document.getElementById(loadingId).remove();
+            chatBox.innerHTML += `
+                <div class="flex gap-4">
+                    <div class="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center text-xs">AI</div>
+                    <div class="bg-slate-700 p-3 rounded-r-xl rounded-bl-xl text-sm max-w-[80%] border border-slate-600">
+                        ${data.reply.replace(/\n/g, '<br>')}
+                    </div>
+                </div>`;
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    </script>
+</body>
+</html>

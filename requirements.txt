@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+jinja2
+langchain
+langchain-openai
+langchain-community
+networkx
+gitpython
+python-dotenv
+tiktoken
